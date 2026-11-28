@@ -49,6 +49,8 @@ func run(ctx context.Context, stop func()) error {
 	middlewareHandler = httpx.LoggingMiddleware(middlewareHandler)
 	// Request ID
 	middlewareHandler = httpx.RequestIdMiddleware(middlewareHandler)
+	// Security Headers
+	middlewareHandler = httpx.SecurityHeadersMiddleware(middlewareHandler)
 
 	srv := &http.Server{
 		Addr:              net.JoinHostPort(cfg.Host, cfg.Port),
