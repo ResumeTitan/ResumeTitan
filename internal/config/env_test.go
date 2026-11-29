@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-type Test struct {
+type test struct {
 	name    string
 	env     map[string]string
 	want    config.Config
@@ -13,7 +13,7 @@ type Test struct {
 }
 
 func TestLoad(t *testing.T) {
-	tests := []Test{
+	tests := []test{
 		{
 			name: "valid custom values",
 			env: map[string]string{

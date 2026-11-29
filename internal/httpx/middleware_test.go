@@ -13,7 +13,7 @@ import (
 	"testing"
 )
 
-type RequestIdTest struct {
+type requestIdTest struct {
 	name            string
 	inputId         string // inbound X-Request-ID value ("" = not sent)
 	wantId          string // exact expected id ("" when a fresh one is generated)
@@ -24,7 +24,7 @@ type RequestIdTest struct {
 func TestRequestIdMiddleware(t *testing.T) {
 	generatedIdPattern := regexp.MustCompile(`^[0-9a-f]{32}$`)
 
-	tests := []RequestIdTest{
+	tests := []requestIdTest{
 		{
 			name:    "client sent id",
 			inputId: "1234",
@@ -111,7 +111,7 @@ func TestGetRequestIdEmptyContext(t *testing.T) {
 	}
 }
 
-type SecurityHeadersTest struct {
+type securityHeadersTest struct {
 	name         string
 	setupRequest func(*http.Request)
 	expectHSTS   bool
@@ -124,7 +124,7 @@ func TestSecurityHeadersMiddleware(t *testing.T) {
 
 	handler := httpx.SecurityHeadersMiddleware(nextHandler)
 
-	tests := []SecurityHeadersTest{
+	tests := []securityHeadersTest{
 		{
 			name:         "plain HTTP request omits HSTS",
 			setupRequest: func(r *http.Request) {},
@@ -257,7 +257,7 @@ func TestRecoveryMiddlewarePassesThrough(t *testing.T) {
 	}
 }
 
-type MaxBodySizeTest struct {
+type maxBodySizeTest struct {
 	name           string
 	body           string
 	contentLength  int64 // -1 simulates an unknown/chunked length
@@ -269,7 +269,7 @@ type MaxBodySizeTest struct {
 func TestMaxBodySizeMiddleware(t *testing.T) {
 	const maxBytes = 10
 
-	tests := []MaxBodySizeTest{
+	tests := []maxBodySizeTest{
 		{
 			name:           "body under limit passes",
 			body:           "hello",
