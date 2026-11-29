@@ -3,10 +3,13 @@ package httpx_test
 import (
 	"context"
 	"crypto/tls"
+	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
 	"resumetitan/internal/httpx"
+	"strings"
 	"testing"
 )
 
@@ -180,6 +183,240 @@ func TestSecurityHeadersMiddleware(t *testing.T) {
 			}
 			if !tt.expectHSTS && gotHSTS != "" {
 				t.Errorf("expected no Strict-Transport-Security header, got %q", gotHSTS)
+			}
+		})
+	}
+}
+
+func TestRecoveryMiddlewareRecoversPanic(t *testing.T) {
+	logs := captureLogs(t)
+
+	handler := httpx.RecoveryMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		panic("kaboom")
+	}))
+
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/panic", nil))
+
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
+	}
+
+	wantBody := http.StatusText(http.StatusInternalServerError) + "\n"
+	if got := rec.Body.String(); got != wantBody {
+		t.Errorf("body = %q, want %q", got, wantBody)
+	}
+	// The generic response must not leak the panic value to the client.
+	if strings.Contains(rec.Body.String(), "kaboom") {
+		t.Errorf("response body leaked panic value: %q", rec.Body.String())
+	}
+
+	// Recovery must re-arm: the handler keeps serving after a panic.
+	rec2 := httptest.NewRecorder()
+	handler.ServeHTTP(rec2, httptest.NewRequest(http.MethodGet, "/panic", nil))
+	if rec2.Code != http.StatusInternalServerError {
+		t.Errorf("second request status = %d, want %d", rec2.Code, http.StatusInternalServerError)
+	}
+
+	records := logs()
+	if len(records) != 2 {
+		t.Fatalf("log records = %d, want 2", len(records))
+	}
+	record := records[0]
+	if record["msg"] != "panic recovered" {
+		t.Errorf("log msg = %v, want %q", record["msg"], "panic recovered")
+	}
+	if record["level"] != "ERROR" {
+		t.Errorf("log level = %v, want ERROR", record["level"])
+	}
+	if record["error"] != "kaboom" {
+		t.Errorf("log error = %v, want %q", record["error"], "kaboom")
+	}
+	if record["method"] != http.MethodGet {
+		t.Errorf("log method = %v, want %q", record["method"], http.MethodGet)
+	}
+	if stack, _ := record["stack"].(string); !strings.Contains(stack, "goroutine") {
+		t.Errorf("log stack = %v, want a goroutine trace", record["stack"])
+	}
+}
+
+func TestRecoveryMiddlewarePassesThrough(t *testing.T) {
+	handler := httpx.RecoveryMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusTeapot)
+		_, _ = w.Write([]byte("hi"))
+	}))
+
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+
+	if rec.Code != http.StatusTeapot {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusTeapot)
+	}
+	if got := rec.Body.String(); got != "hi" {
+		t.Errorf("body = %q, want %q", got, "hi")
+	}
+}
+
+type MaxBodySizeTest struct {
+	name           string
+	body           string
+	contentLength  int64 // -1 simulates an unknown/chunked length
+	maxBytes       int64
+	wantStatus     int
+	wantNextCalled bool
+}
+
+func TestMaxBodySizeMiddleware(t *testing.T) {
+	const maxBytes = 10
+
+	tests := []MaxBodySizeTest{
+		{
+			name:           "body under limit passes",
+			body:           "hello",
+			maxBytes:       maxBytes,
+			wantStatus:     http.StatusOK,
+			wantNextCalled: true,
+		},
+		{
+			name:           "body exactly at limit passes",
+			body:           strings.Repeat("a", maxBytes),
+			maxBytes:       maxBytes,
+			wantStatus:     http.StatusOK,
+			wantNextCalled: true,
+		},
+		{
+			name:           "content length over limit rejected before handler",
+			body:           strings.Repeat("a", maxBytes+1),
+			maxBytes:       maxBytes,
+			wantStatus:     http.StatusRequestEntityTooLarge,
+			wantNextCalled: false,
+		},
+		{
+			name:           "unknown length over limit rejected by reader",
+			body:           strings.Repeat("a", maxBytes+1),
+			contentLength:  -1,
+			maxBytes:       maxBytes,
+			wantStatus:     http.StatusRequestEntityTooLarge,
+			wantNextCalled: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var nextCalled bool
+			var received []byte
+
+			next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				nextCalled = true
+				body, err := io.ReadAll(r.Body)
+				if err != nil {
+					var maxErr *http.MaxBytesError
+					if errors.As(err, &maxErr) {
+						http.Error(w, "request body too large", http.StatusRequestEntityTooLarge)
+						return
+					}
+					http.Error(w, err.Error(), http.StatusBadRequest)
+					return
+				}
+				received = body
+				w.WriteHeader(http.StatusOK)
+			})
+			handler := httpx.MaxBodySizeMiddleware(tt.maxBytes)(next)
+
+			req := httptest.NewRequest(http.MethodPost, "/api/thing", strings.NewReader(tt.body))
+			if tt.contentLength != 0 {
+				req.ContentLength = tt.contentLength
+			}
+
+			rec := httptest.NewRecorder()
+			handler.ServeHTTP(rec, req)
+
+			if rec.Code != tt.wantStatus {
+				t.Errorf("status = %d, want %d", rec.Code, tt.wantStatus)
+			}
+			if nextCalled != tt.wantNextCalled {
+				t.Errorf("next called = %v, want %v", nextCalled, tt.wantNextCalled)
+			}
+			if tt.wantStatus == http.StatusOK && string(received) != tt.body {
+				t.Errorf("handler received %q, want %q", received, tt.body)
+			}
+		})
+	}
+}
+
+func TestCrossOriginProtection(t *testing.T) {
+	handler := http.NewCrossOriginProtection().Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+
+	tests := []struct {
+		name    string
+		method  string
+		headers map[string]string
+		want    int
+	}{
+		{
+			name:    "same-origin POST allowed",
+			method:  http.MethodPost,
+			headers: map[string]string{"Sec-Fetch-Site": "same-origin"},
+			want:    http.StatusOK,
+		},
+		{
+			name:    "cross-site POST rejected",
+			method:  http.MethodPost,
+			headers: map[string]string{"Sec-Fetch-Site": "cross-site"},
+			want:    http.StatusForbidden,
+		},
+		{
+			name:    "same-site POST rejected",
+			method:  http.MethodPost,
+			headers: map[string]string{"Sec-Fetch-Site": "same-site"},
+			want:    http.StatusForbidden,
+		},
+		{
+			name:    "cross-origin POST via Origin rejected",
+			method:  http.MethodPost,
+			headers: map[string]string{"Origin": "https://evil.example"},
+			want:    http.StatusForbidden,
+		},
+		{
+			name:    "same-origin POST via Origin allowed",
+			method:  http.MethodPost,
+			headers: map[string]string{"Origin": "http://example.com"},
+			want:    http.StatusOK,
+		},
+		{
+			name:    "request without fetch metadata allowed",
+			method:  http.MethodPost,
+			headers: nil,
+			want:    http.StatusOK,
+		},
+		{
+			name:    "cross-site GET allowed",
+			method:  http.MethodGet,
+			headers: map[string]string{"Sec-Fetch-Site": "cross-site"},
+			want:    http.StatusOK,
+		},
+		{
+			name:    "cross-site OPTIONS allowed",
+			method:  http.MethodOptions,
+			headers: map[string]string{"Sec-Fetch-Site": "cross-site"},
+			want:    http.StatusOK,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			req := httptest.NewRequest(tt.method, "http://example.com/api/thing", nil)
+			for k, v := range tt.headers {
+				req.Header.Set(k, v)
+			}
+
+			rec := httptest.NewRecorder()
+			handler.ServeHTTP(rec, req)
+
+			if rec.Code != tt.want {
+				t.Errorf("status = %d, want %d", rec.Code, tt.want)
 			}
 		})
 	}
