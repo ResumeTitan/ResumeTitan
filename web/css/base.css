@@ -332,6 +332,8 @@
     font-size: 0.875rem;
 
     & a { color: var(--color-main-lighter); }
+
+    .cluster { justify-content: space-between; }
   }
 }
 

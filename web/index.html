@@ -6,8 +6,8 @@
   <title>ResumeTitan — Build, enhance, and tailor your resume</title>
   <meta name="description" content="A fast, focused resume builder with AI enhancement and job tailoring." />
   <link rel="stylesheet" href="/css/base.css" />
-  <!-- Inline SVG favicon: self-contained, no asset file needed yet. -->
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23082421'/%3E%3Ctext x='16' y='22' font-family='system-ui' font-size='16' font-weight='700' text-anchor='middle' fill='%2380cbc4'%3ERT%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/css/pages.css" />
+  <link rel="icon" href="/assets/favicon.svg" />
 </head>
 <body>
   <site-header></site-header>
@@ -59,34 +59,6 @@
   </main>
 
   <site-footer></site-footer>
-
-  <!-- Page-specific styles live with the page until they're promoted to app.css -->
-  <style>
-    .hero {
-      padding-block: var(--space-8);
-      background:
-        radial-gradient(120% 120% at 100% 0%, var(--color-main-lightest) 0%, transparent 60%);
-      border-bottom: 1px solid var(--color-border);
-    }
-    .hero__lead {
-      max-width: 60ch;
-      font-size: 1.125rem;
-    }
-    .eyebrow {
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      font-size: 0.78rem;
-      font-weight: 700;
-      color: var(--color-main);
-    }
-    .features {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: var(--space-5);
-      padding-block: var(--space-7);
-    }
-    .feature h3 { margin-bottom: var(--space-2); }
-  </style>
 
   <!-- Defines <site-header> and <site-footer> (fetches /partials/*.html). -->
   <script type="module" src="/js/components.js"></script>

@@ -44,13 +44,15 @@ func run(ctx context.Context, stop func()) error {
 	// Panic shutdown recovery
 	middlewareHandler := httpx.RecoveryMiddleware(mux)
 	// Body Size (1 << 20 = 1 MB)
-	middlewareHandler = httpx.MaxBodySizeMiddleware(10)(middlewareHandler)
+	middlewareHandler = httpx.MaxBodySizeMiddleware(1 << 20)(middlewareHandler)
 	// Logging
 	middlewareHandler = httpx.LoggingMiddleware(middlewareHandler)
 	// Request ID
 	middlewareHandler = httpx.RequestIdMiddleware(middlewareHandler)
 	// Security Headers
 	middlewareHandler = httpx.SecurityHeadersMiddleware(middlewareHandler)
+	// Cross origin protection
+	middlewareHandler = http.NewCrossOriginProtection().Handler(middlewareHandler)
 
 	srv := &http.Server{
 		Addr:              net.JoinHostPort(cfg.Host, cfg.Port),

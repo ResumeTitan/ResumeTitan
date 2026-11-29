@@ -37,9 +37,14 @@ func RequestIdMiddleware(next http.Handler) http.Handler {
 	})
 }
 
+// randRead is the entropy source used by generateId. It defaults to
+// crypto/rand.Read and is a package variable so tests can simulate a failure
+// and exercise the "unknown" fallback.
+var randRead = rand.Read
+
 func generateId() string {
 	b := make([]byte, 16)
-	if _, err := rand.Read(b); err != nil {
+	if _, err := randRead(b); err != nil {
 		return "unknown"
 	}
 	return hex.EncodeToString(b)
@@ -70,6 +75,7 @@ func MaxBodySizeMiddleware(maxBytes int64) func(http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if r.ContentLength > maxBytes {
 				http.Error(w, "request body too large", http.StatusRequestEntityTooLarge)
+				return
 			}
 
 			r.Body = http.MaxBytesReader(w, r.Body, maxBytes)
