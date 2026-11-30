@@ -2,7 +2,7 @@ package httpx
 
 import (
 	"io/fs"
-	"log"
+	"log/slog"
 	"net/http"
 	"path"
 	"strings"
@@ -28,11 +28,12 @@ func serveNotFound(w http.ResponseWriter, r *http.Request, assets fs.FS) {
 	if err != nil {
 		// Fallback if 404.html is not found
 		http.NotFound(w, r)
+		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(http.StatusNotFound)
 	_, err = w.Write(page)
 	if err != nil {
-		log.Printf("write 404 page: %v", err)
+		slog.Error("write 404 page:", "err", err)
 	}
 }

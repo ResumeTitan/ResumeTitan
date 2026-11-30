@@ -39,6 +39,7 @@ func run(ctx context.Context, stop func()) error {
 	mux.Handle("/", httpx.StaticHandler(web.Files))
 	mux.HandleFunc("GET /api/health", httpx.GetHealth)
 	mux.HandleFunc("GET /api/ping", httpx.HandlePing)
+	mux.HandleFunc("/api/", httpx.NotFoundHandler)
 
 	// ---Add middleware---
 	// Panic shutdown recovery

@@ -22,19 +22,19 @@ func TestWriteErrors(t *testing.T) {
 			name:       "bad request",
 			err:        BadRequest("name is required"),
 			wantStatus: http.StatusBadRequest,
-			wantBody:   `{"error":{"code":"bad_request","message":"name is required"}}` + "\n",
+			wantBody:   `{"error":{"code":"bad_request","message":"name is required"}}`,
 		},
 		{
 			name:       "not found",
 			err:        NotFound("resume not found"),
 			wantStatus: http.StatusNotFound,
-			wantBody:   `{"error":{"code":"not_found","message":"resume not found"}}` + "\n",
+			wantBody:   `{"error":{"code":"not_found","message":"resume not found"}}`,
 		},
 		{
 			name:       "too large",
 			err:        TooLarge("body too large"),
 			wantStatus: http.StatusRequestEntityTooLarge,
-			wantBody:   `{"error":{"code":"too_large","message":"body too large"}}` + "\n",
+			wantBody:   `{"error":{"code":"too_large","message":"body too large"}}`,
 		},
 	}
 
@@ -86,7 +86,7 @@ func TestWriteErrorUnmappedCodeFailsClosed(t *testing.T) {
 		t.Errorf("status %d, want %d", rec.Code, http.StatusInternalServerError)
 	}
 
-	want := `{"error":{"code":"internal","message":"something went wrong"}}` + "\n"
+	want := `{"error":{"code":"internal","message":"something went wrong"}}`
 	got := rec.Body.String()
 	if got != want {
 		t.Errorf("body = %q, want %q", got, want)
@@ -104,7 +104,7 @@ func TestWriteErrorNilFailsClosed(t *testing.T) {
 		t.Errorf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
 	}
 
-	want := `{"error":{"code":"internal","message":"something went wrong"}}` + "\n"
+	want := `{"error":{"code":"internal","message":"something went wrong"}}`
 	if got := rec.Body.String(); got != want {
 		t.Errorf("body = %q, want %q", got, want)
 	}

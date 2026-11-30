@@ -202,7 +202,7 @@ func TestRecoveryMiddlewareRecoversPanic(t *testing.T) {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
 	}
 
-	wantBody := http.StatusText(http.StatusInternalServerError) + "\n"
+	wantBody := `{"error":{"code":"internal","message":"something went wrong"}}`
 	if got := rec.Body.String(); got != wantBody {
 		t.Errorf("body = %q, want %q", got, wantBody)
 	}

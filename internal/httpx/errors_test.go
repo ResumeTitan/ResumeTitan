@@ -3,6 +3,8 @@ package httpx_test
 import (
 	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"resumetitan/internal/httpx"
 	"strings"
 	"testing"
@@ -95,5 +97,22 @@ func TestInternalHidesCause(t *testing.T) {
 	}
 	if strings.Contains(got.Message, cause.Error()) {
 		t.Errorf("Message leaks the cause: %q", got.Message)
+	}
+}
+
+// TestNotFoundHandler covers the API catch-all used for unknown /api routes.
+func TestNotFoundHandler(t *testing.T) {
+	rec := httptest.NewRecorder()
+	httpx.NotFoundHandler(rec, httptest.NewRequest(http.MethodGet, "/api/missing", nil))
+
+	if rec.Code != http.StatusNotFound {
+		t.Errorf("status = %d, want %d", rec.Code, http.StatusNotFound)
+	}
+	if ct := rec.Header().Get("Content-Type"); ct != "application/json" {
+		t.Errorf("Content-Type = %q, want application/json", ct)
+	}
+	want := `{"error":{"code":"not_found","message":"resource not found"}}`
+	if got := rec.Body.String(); got != want {
+		t.Errorf("body = %q, want %q", got, want)
 	}
 }
