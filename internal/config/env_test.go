@@ -5,6 +5,7 @@ import (
 	"testing"
 )
 
+// test structure for unit testing the env tests
 type test struct {
 	name    string
 	env     map[string]string
@@ -12,6 +13,7 @@ type test struct {
 	wantErr bool
 }
 
+// TestLoad written to test the environment variable loading functions
 func TestLoad(t *testing.T) {
 	tests := []test{
 		{

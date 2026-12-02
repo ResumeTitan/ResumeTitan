@@ -13,6 +13,7 @@ type Config struct {
 	// SessionSecret string
 }
 
+// Load is used to safely load in environment variables
 func Load() (Config, error) {
 	var problems []string
 

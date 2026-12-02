@@ -20,7 +20,7 @@ ResumeTitan ships as **one Go binary** that serves an embedded plain HTML/CSS/JS
 | Language | Go 1.27+ (static binary)                     |
 | Routing  | `net/http` `ServeMux` (method + path patterns) |
 | Database | SQLite (`modernc.org/sqlite`, pure Go, WAL)  |
-| Frontend | Plain HTML5, CSS3 and ES modules — no build step, embedded with `embed.FS` |
+| Frontend | Plain HTML5, CSS3 and ES modules — embedded with `embed.FS`, hashed and cached immutably at runtime |
 | LLM      | OpenRouter, behind a swappable interface     |
 | Logging  | `log/slog` (JSON)                            |
 
@@ -78,11 +78,52 @@ cmd/server/main.go     wiring, config, HTTP server
 internal/
   config/              environment parsing and validation
   httpx/               static file serving, JSON helpers, API handlers
+  webassets/           asset manifest and reference rewriting (content hashing)
 web/                   embedded frontend (HTML, CSS, JS, partials, mock data)
 Makefile               build, test, lint and run targets
 ```
 
 Additional packages (`db`, `auth`, `resume`, `coverletter`, `interview`, `llm`, `jobfetch`, `mail`, `speech`) are added as their features land.
+
+## Frontend assets
+
+The frontend lives in [`web/`](./web) and is embedded into the binary with
+`//go:embed` (`web/embed.go`). There is **no asset build or bundling step**.
+
+At startup the server builds an asset manifest (`internal/webassets`):
+
+- **Pages** — the root-level `web/*.html` files (`index.html`, `editor.html`,
+  `dashboard.html`, `404.html`) — are served with `Cache-Control: no-cache` and
+  a content `ETag`, so browsers always revalidate and pick up current asset
+  URLs.
+- **Assets** — everything under `web/css/`, `web/js/`, `web/assets/`,
+  `web/partials/` and `web/mock/` — are served at a content-hashed URL such as
+  `/css/base.c6d8572ba4.css` with
+  `Cache-Control: public, max-age=31536000, immutable`.
+
+The hash is a single build hash over the whole asset set, inserted before the
+file extension. Any asset change produces a new URL, so old URLs can be cached
+forever without going stale; HTML is not cached and always points at the
+current names.
+
+References are rewritten while the files are served, so source keeps plain
+paths: `href="/css/base.css"` in HTML, and `import "./state.js"` or
+`fetch("/partials/header.html")` in JS. Nothing in `web/` is renamed or
+rewritten on disk.
+
+### Adding an asset
+
+1. Put the file under `web/` (for example `web/css/theme.css` or
+   `web/js/charts.js`). The directories listed in `web/embed.go` are embedded
+   automatically; a new top-level directory needs that directive updated.
+2. Reference it by its **plain path** — `/css/theme.css` in HTML, or
+   `./charts.js` from a sibling module. Do not hard-code hashed names; the
+   server inserts them at serve time.
+3. Rebuild (`make run` or `make build`). `go:embed` is compile-time, so
+   restarting an old binary will not pick up new or changed files.
+
+Relative JS imports are resolved against the importing file, so `./` and `../`
+specifiers keep working after hashing.
 
 ## API
 
@@ -107,9 +148,9 @@ The frontend is served at `/` (with a custom `404.html`). The JSON API lives und
 
 ## Status
 
-The Go server, project layout and Makefile are in place, static assets are embedded and served from the binary, and `GET /api/health` responds.
+The Go server, project layout and Makefile are in place. Config validation, graceful shutdown, request middleware, the JSON and error helpers, and the embedded asset pipeline (content hashing with immutable caching) are done, and `GET /api/health` responds.
 
-Next up: environment validation, server timeouts and graceful shutdown, and request middleware (request ID, access logs, panic recovery, body limits, security headers) — followed by the SQLite layer and authentication.
+Next up: the Dockerfile and Fly deploy, then CI — followed by the SQLite layer and authentication.
 
 ## License
 

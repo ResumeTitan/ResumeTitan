@@ -36,7 +36,11 @@ func run(ctx context.Context, stop func()) error {
 	mux := http.NewServeMux()
 
 	// Add endpoints for web and api
-	mux.Handle("/", httpx.StaticHandler(web.Files))
+	static, err := httpx.NewStaticHandler(web.Files)
+	if err != nil {
+		return fmt.Errorf("static assets: %w", err)
+	}
+	mux.Handle("/", static)
 	mux.HandleFunc("GET /api/health", httpx.GetHealth)
 	mux.HandleFunc("GET /api/ping", httpx.HandlePing)
 	mux.HandleFunc("/api/", httpx.NotFoundHandler)
