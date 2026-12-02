@@ -1,0 +1,51 @@
+# fly.toml — ResumeTitan
+
+app = "resumetitan-lite"
+primary_region = "iad"
+
+# The app traps SIGTERM and drains in-flight requests (see cmd/server/main.go).
+kill_signal = "SIGTERM"
+kill_timeout = "20s"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  # The app reads HOST and PORT; the defaults (0.0.0.0:8080) suit Fly, but we
+  # pin the port so it matches internal_port below.
+  PORT = "8080"
+  # SQLite lives on the mounted volume. Consumed from E2 onward.
+  DATABASE_PATH = "/data/resumetitan.db"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  # A single machine owns the SQLite volume, so it may stop when idle and start
+  # again on the next request.
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+  processes = ["app"]
+
+  [http_service.concurrency]
+    type = "requests"
+    soft_limit = 200
+    hard_limit = 250
+
+[[http_service.checks]]
+  interval = "15s"
+  timeout = "2s"
+  grace_period = "5s"
+  method = "GET"
+  path = "/api/health"
+
+# 512 MB shared-cpu machine.
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"
+
+# Persistent disk for the SQLite database.
+[[mounts]]
+  source = "resumetitan_data"
+  destination = "/data"
+  initial_size = "1gb"

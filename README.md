@@ -58,6 +58,10 @@ Then open <http://localhost:8080>.
 | `make test-cover`   | Run tests and write `coverage.html`                 |
 | `make lint`         | `go fmt`, `go vet`, and `golangci-lint`             |
 | `make generate`     | Run code generation directives                      |
+| `make secrets`      | Push `.env` values to Fly secrets (staged)          |
+| `make secrets-plan` | Show which keys `make secrets` would send           |
+| `make secrets-list` | List secret names set on Fly                        |
+| `make deploy`       | Deploy the app to Fly                               |
 | `make clean`        | Remove build artifacts and coverage reports         |
 | `make help`         | List every target                                   |
 
@@ -70,6 +74,12 @@ Then open <http://localhost:8080>.
 | `SESSION_SECRET`     | Signs session cookies                               | —         |
 | `OPENROUTER_BASE_URL`| Base URL for the LLM API                            | —         |
 | `OPENROUTER_API_KEY` | API key for the LLM                                 | —         |
+
+Locally, `.env` is **not** loaded automatically — export it before running
+(`set -a; source .env; set +a; make run`). For a Fly deploy, `make secrets`
+imports `.env` as encrypted secrets (excluding `HOST`/`PORT`) with
+`fly secrets import --stage`; apply them with `fly secrets deploy` or the next
+`fly deploy`. Never put secrets in `fly.toml`.
 
 ## Project layout
 

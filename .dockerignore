@@ -1,0 +1,18 @@
+# Keep the Docker build context small. Everything the build needs
+# (go.mod, cmd/, internal/, web/) stays in; nothing else does.
+
+.git
+.github
+bin/
+build/
+build-release/
+coverage.html
+coverage.out
+docs/
+deprecated/
+*.db
+.env
+.dockerignore
+fly.toml
+README.md
+LICENSE

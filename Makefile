@@ -2,6 +2,9 @@ BINARY_NAME := server
 MAIN_PACKAGE := ./cmd/server
 BUILD_DIR := ./bin
 
+# Environment file used for local runs and `make secrets`.
+ENV_FILE ?= .env
+
 # Build metadata
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo "dev")
 LDFLAGS := -s -w -X main.version=$(VERSION)
@@ -9,7 +12,7 @@ LDFLAGS := -s -w -X main.version=$(VERSION)
 # Default target
 DEFAULT_GOAL := help
 
-.PHONY: help build run test lint generate clean
+.PHONY: help build run test lint generate secrets secrets-plan secrets-list clean deploy
 
 ## help: Show available Makefile targets
 help:
@@ -45,6 +48,35 @@ lint:
 generate:
 	go generate ./...
 
+## secrets: Sync .env to Fly secrets (everything except HOST/PORT), staged
+secrets:
+	@test -f $(ENV_FILE) || { echo "missing $(ENV_FILE); copy .env.example first"; exit 1; }
+	@lines=$$(sed -e 's/\r$$//' -e 's/^export //' $(ENV_FILE) \
+		| grep -E '^[A-Za-z_][A-Za-z0-9_]*=.+' \
+		| grep -vE '^(HOST|PORT)='); \
+	if [ -z "$$lines" ]; then \
+		echo "no secrets to import; fill in $(ENV_FILE) (excluding HOST/PORT)"; \
+		exit 1; \
+	fi; \
+	printf '%s\n' "$$lines" | fly secrets import --stage
+	@echo "staged; run 'fly secrets deploy' (or 'fly deploy') to apply"
+
+## secrets-plan: Show which keys 'make secrets' would send (values hidden)
+secrets-plan:
+	@test -f $(ENV_FILE) || { echo "missing $(ENV_FILE); copy .env.example first"; exit 1; }
+	@sed -e 's/\r$$//' -e 's/^export //' $(ENV_FILE) \
+		| grep -E '^[A-Za-z_][A-Za-z0-9_]*=.+' \
+		| grep -vE '^(HOST|PORT)=' \
+		| cut -d= -f1
+
+## secrets-list: List secret names currently set on Fly (values hidden)
+secrets-list:
+	@fly secrets list
+
 ## clean: Remove build artifacts and coverage reports
 clean:
 	rm -rf $(BUILD_DIR) coverage.out coverage.html
+
+## deploy: Build and deploy the app to Fly
+deploy:
+	fly deploy
