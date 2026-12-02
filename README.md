@@ -57,6 +57,7 @@ Then open <http://localhost:8080>.
 | `make test`         | Run all unit tests with `-race`                     |
 | `make test-cover`   | Run tests and write `coverage.html`                 |
 | `make lint`         | `go fmt`, `go vet`, and `golangci-lint`             |
+| `make vulncheck`    | Scan the module for known vulnerabilities           |
 | `make generate`     | Run code generation directives                      |
 | `make secrets`      | Push `.env` values to Fly secrets (staged)          |
 | `make secrets-plan` | Show which keys `make secrets` would send           |
@@ -155,12 +156,6 @@ The frontend is served at `/` (with a custom `404.html`). The JSON API lives und
 | Interviews    | `GET/POST /api/interviews`; `GET/PUT/DELETE /api/interviews/{id}`; `POST /api/interviews/{id}/questions/{n}/feedback` |
 | Cover letters | `GET/POST /api/cover-letters`; `GET/PUT/DELETE /api/cover-letters/{id}`                       |
 | Other         | `POST /api/speech`, `POST /api/chat`, `GET /api/stats`                                        |
-
-## Status
-
-The Go server, project layout and Makefile are in place. Config validation, graceful shutdown, request middleware, the JSON and error helpers, and the embedded asset pipeline (content hashing with immutable caching) are done, and `GET /api/health` responds.
-
-Next up: the Dockerfile and Fly deploy, then CI — followed by the SQLite layer and authentication.
 
 ## License
 

@@ -12,7 +12,7 @@ LDFLAGS := -s -w -X main.version=$(VERSION)
 # Default target
 DEFAULT_GOAL := help
 
-.PHONY: help build run test lint generate secrets secrets-plan secrets-list clean deploy
+.PHONY: help build run test lint vulncheck generate secrets secrets-plan secrets-list clean deploy
 
 ## help: Show available Makefile targets
 help:
@@ -43,6 +43,10 @@ lint:
 	go fmt ./...
 	go vet ./...
 	golangci-lint run
+
+## vulncheck: Scan the module for known vulnerabilities
+vulncheck:
+	go run golang.org/x/vuln/cmd/govulncheck@latest ./...
 
 ## generate: Run code generation directives
 generate:
