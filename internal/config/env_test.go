@@ -23,10 +23,50 @@ func TestLoad(t *testing.T) {
 				"PORT": "8080",
 			},
 			want: config.Config{
-				Host: "0.0.0.0",
-				Port: "8080",
+				Host:         "0.0.0.0",
+				Port:         "8080",
+				DatabasePath: "./db/resumetitan.db",
+				BackupDir:    "db/backups",
+				BackupKeep:   7,
 			},
 			wantErr: false,
+		},
+		{
+			name: "custom database path",
+			env: map[string]string{
+				"DATABASE_PATH": "/data/resumetitan.db",
+			},
+			want: config.Config{
+				Host:         "0.0.0.0",
+				Port:         "8080",
+				DatabasePath: "/data/resumetitan.db",
+				BackupDir:    "/data/backups",
+				BackupKeep:   7,
+			},
+			wantErr: false,
+		},
+		{
+			name: "custom backup settings",
+			env: map[string]string{
+				"BACKUP_DIR":  "/mnt/offsite",
+				"BACKUP_KEEP": "3",
+			},
+			want: config.Config{
+				Host:         "0.0.0.0",
+				Port:         "8080",
+				DatabasePath: "./db/resumetitan.db",
+				BackupDir:    "/mnt/offsite",
+				BackupKeep:   3,
+			},
+			wantErr: false,
+		},
+		{
+			name: "invalid backup keep returns error",
+			env: map[string]string{
+				"BACKUP_KEEP": "0",
+			},
+			want:    config.Config{},
+			wantErr: true,
 		},
 		{
 			name: "invalid port returns error",
@@ -41,6 +81,9 @@ func TestLoad(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Setenv("HOST", "")
 			t.Setenv("PORT", "")
+			t.Setenv("DATABASE_PATH", "")
+			t.Setenv("BACKUP_DIR", "")
+			t.Setenv("BACKUP_KEEP", "")
 
 			for k, v := range tt.env {
 				t.Setenv(k, v)

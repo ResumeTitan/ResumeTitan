@@ -72,6 +72,9 @@ Then open <http://localhost:8080>.
 | -------------------- | -------------------------------------------------- | --------- |
 | `HOST`               | Interface to bind                                   | `0.0.0.0` |
 | `PORT`               | Port to listen on                                   | `8080`    |
+| `DATABASE_PATH`      | Path to the SQLite file (parent dir is created)     | `./db/resumetitan.db` |
+| `BACKUP_DIR`         | Directory for database snapshots                    | `<DATABASE_PATH dir>/backups` |
+| `BACKUP_KEEP`        | Number of recent snapshots to keep                  | `7`       |
 | `SESSION_SECRET`     | Signs session cookies                               | —         |
 | `OPENROUTER_BASE_URL`| Base URL for the LLM API                            | —         |
 | `OPENROUTER_API_KEY` | API key for the LLM                                 | —         |
@@ -88,13 +91,68 @@ imports `.env` as encrypted secrets (excluding `HOST`/`PORT`) with
 cmd/server/main.go     wiring, config, HTTP server
 internal/
   config/              environment parsing and validation
+  db/                  SQLite connection, migrations and generated queries
   httpx/               static file serving, JSON helpers, API handlers
   webassets/           asset manifest and reference rewriting (content hashing)
 web/                   embedded frontend (HTML, CSS, JS, partials, mock data)
 Makefile               build, test, lint and run targets
 ```
 
-Additional packages (`db`, `auth`, `resume`, `coverletter`, `interview`, `llm`, `jobfetch`, `mail`, `speech`) are added as their features land.
+Additional packages (`auth`, `resume`, `coverletter`, `interview`, `llm`, `jobfetch`, `mail`, `speech`) are added as their features land.
+
+## Database
+
+One SQLite file, opened at startup from `DATABASE_PATH`. The connection uses WAL
+mode, a 5 s `busy_timeout` and foreign keys on; writes go through a single
+connection while reads use a small pool.
+
+Schema migrations live in `internal/db/migrations/` as numbered `.sql` files
+(`0002_add_...sql`) and are embedded in the binary. They run at startup in
+version order, each in its own transaction, and are recorded in
+`schema_migrations`, so a fresh or already-migrated database both come up
+cleanly. To add one, drop a new numbered file in that directory; no other wiring
+is needed.
+
+Queries live in `internal/db/queries/` and are compiled to type-safe Go by
+[sqlc](https://sqlc.dev) into `internal/db/sqlcgen/`. The generated code is
+committed, so building and testing need no extra tool — only changing a query
+does. Run `make generate` (which needs `sqlc`; install it with
+`go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest`).
+
+Every query on a user-owned table must be scoped to the owner, and a lint
+(enforced by `make lint-sql`, `make lint` and CI) fails if one is not: a query
+touching `resumes`, `cover_letters` or `interviews` must name `user_id`, and one
+touching `sessions` or `email_tokens` must name `user_id` or `token_hash`. A
+genuinely global maintenance statement (for example deleting expired sessions
+for every user) opts out with a `-- owner-scope: global` comment.
+
+### Backups and restore
+
+At startup the server writes one compacted snapshot with `VACUUM INTO` into
+`BACKUP_DIR` (default `<database dir>/backups`) and keeps the newest
+`BACKUP_KEEP` (default 7). Snapshots are named `resumetitan-<UTC
+timestamp>.db`, so they sort chronologically; older ones are deleted. A backup
+failure is logged and never stops the server.
+
+The snapshots live on the same volume as the database. **They are not offsite
+yet** — a separate scheduled job pulls them off the machine (epic E14).
+
+To restore a snapshot:
+
+```sh
+# 1. Stop the app so nothing is writing.
+# 2. Replace the live file with a snapshot, and drop stale WAL sidecar files.
+cp "$BACKUP_DIR/resumetitan-<timestamp>.db" "$DATABASE_PATH"
+rm -f "$DATABASE_PATH-wal" "$DATABASE_PATH-shm"
+# 3. Start the app. It re-runs migrations and takes a fresh startup snapshot.
+```
+
+On Fly the app and database live on the `/data` volume, so the two commands run
+over `fly ssh console`, then `fly apps restart resumetitan-lite`.
+
+This procedure is also exercised automatically by `TestBackupAndRestore` in
+`internal/db/backup_test.go`, which snapshots a populated database and reads the
+rows back from the snapshot.
 
 ## Frontend assets
 

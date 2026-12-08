@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/signal"
 	"resumetitan/internal/config"
+	"resumetitan/internal/db"
 	"resumetitan/internal/httpx"
 	"resumetitan/web"
 	"syscall"
@@ -33,6 +34,28 @@ func run(ctx context.Context, stop func()) error {
 		return fmt.Errorf("config error: %v", err)
 	}
 
+	database, err := db.Open(ctx, cfg.DatabasePath)
+	if err != nil {
+		return fmt.Errorf("open database: %w", err)
+	}
+	defer func() {
+		if err := database.Close(); err != nil {
+			slog.Error("closing database", "err", err)
+		}
+	}()
+
+	if err := database.Migrate(ctx); err != nil {
+		return fmt.Errorf("migrate database: %w", err)
+	}
+
+	// Snapshot the database once at startup. A failure is logged but never
+	// blocks serving; snapshots are pulled off the machine separately (E14).
+	if snapshot, err := database.Backup(ctx, cfg.BackupDir, cfg.BackupKeep); err != nil {
+		slog.Error("database backup failed", "err", err)
+	} else {
+		slog.Info("database backup written", "path", snapshot)
+	}
+
 	mux := http.NewServeMux()
 
 	// Add endpoints for web and api
@@ -41,7 +64,7 @@ func run(ctx context.Context, stop func()) error {
 		return fmt.Errorf("static assets: %w", err)
 	}
 	mux.Handle("/", static)
-	mux.HandleFunc("GET /api/health", httpx.GetHealth)
+	mux.HandleFunc("GET /api/health", httpx.HealthHandler(database))
 	mux.HandleFunc("GET /api/ping", httpx.HandlePing)
 	mux.HandleFunc("/api/", httpx.NotFoundHandler)
 

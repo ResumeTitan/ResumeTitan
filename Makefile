@@ -5,6 +5,9 @@ BUILD_DIR := ./bin
 # Environment file used for local runs and `make secrets`.
 ENV_FILE ?= .env
 
+# sqlc from PATH, or the copy `go install` drops in GOPATH/bin.
+SQLC ?= $(shell command -v sqlc 2>/dev/null || printf '%s' "$$(go env GOPATH)/bin/sqlc")
+
 # Build metadata
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo "dev")
 LDFLAGS := -s -w -X main.version=$(VERSION)
@@ -12,7 +15,7 @@ LDFLAGS := -s -w -X main.version=$(VERSION)
 # Default target
 DEFAULT_GOAL := help
 
-.PHONY: help build run test lint vulncheck generate secrets secrets-plan secrets-list clean deploy
+.PHONY: help build run test lint lint-sql vulncheck generate secrets secrets-plan secrets-list clean deploy
 
 ## help: Show available Makefile targets
 help:
@@ -38,18 +41,28 @@ test-cover:
 	go test -race -coverprofile=coverage.out ./...
 	go tool cover -html=coverage.out -o coverage.html
 
-## lint: Format code, run go vet, and check for vulnerabilities
-lint:
+## lint: Format code, run go vet, ownership lint, and golangci-lint
+lint: lint-sql
 	go fmt ./...
 	go vet ./...
 	golangci-lint run
+
+## lint-sql: Fail if a user-owned query is not scoped by user_id
+lint-sql:
+	go test ./internal/db/ -run 'TestQueriesAreOwnerScoped|TestEveryTableIsClassified' -count=1
 
 ## vulncheck: Scan the module for known vulnerabilities
 vulncheck:
 	go run golang.org/x/vuln/cmd/govulncheck@latest ./...
 
-## generate: Run code generation directives
+## generate: Regenerate sqlc queries, then run go:generate directives
 generate:
+	@test -x "$(SQLC)" || { \
+		echo "sqlc not found; install it with:"; \
+		echo "  go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest"; \
+		exit 1; \
+	}
+	"$(SQLC)" generate
 	go generate ./...
 
 ## secrets: Sync .env to Fly secrets (everything except HOST/PORT), staged
