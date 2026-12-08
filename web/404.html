@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Page not found — ResumeTitan</title>
+  <meta name="description" content="The page you were looking for doesn't exist." />
+  <link rel="stylesheet" href="/css/base.css" />
+  <link rel="stylesheet" href="/css/pages.css" />
+  <link rel="icon" href="/assets/favicon.svg" />
+</head>
+<body>
+  <site-header></site-header>
+
+  <main>
+    <section class="notfound container">
+      <div class="notfound__inner stack">
+        <p class="notfound__code" aria-hidden="true">404</p>
+        <h1>This page took a wrong turn.</h1>
+        <p class="notfound__lead text-muted">
+          The page you're looking for doesn't exist, was moved, or the link is
+          broken. Let's get you back to building.
+        </p>
+        <div class="cluster notfound__actions">
+          <a class="btn btn--primary btn--lg" href="/">Back to home</a>
+          <a class="btn btn--secondary btn--lg" href="/editor.html">Open the editor</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <site-footer></site-footer>
+
+  <!-- Defines <site-header> and <site-footer> (fetches /partials/*.html). -->
+  <script type="module" src="/js/components.js"></script>
+</body>
+</html>

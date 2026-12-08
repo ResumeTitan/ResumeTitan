@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard — ResumeTitan</title>
+  <meta name="description" content="Manage your resumes and saved job descriptions." />
+  <link rel="stylesheet" href="/css/base.css" />
+  <link rel="stylesheet" href="/css/pages.css" />
+  <link rel="icon" href="/assets/favicon.svg" />
+</head>
+<body>
+  <site-header></site-header>
+
+  <main class="container dashboard">
+    <div class="page-head">
+      <div>
+        <h1>Dashboard</h1>
+        <p class="text-muted">Your resumes and the job postings you're targeting.</p>
+      </div>
+      <a class="btn btn--primary" href="/editor.html">+ New resume</a>
+    </div>
+
+    <!--
+      TODO: populate from GET /api/resumes. Static placeholders for layout only.
+    -->
+    <section class="panel" aria-labelledby="resumes-heading">
+      <div class="panel__head">
+        <h2 id="resumes-heading">Resumes</h2>
+        <span class="text-muted panel__count">3 saved</span>
+      </div>
+
+      <ul class="resume-grid" role="list">
+        <li class="resume-card card">
+          <h3 class="resume-card__title">Software Engineer — 2026</h3>
+          <p class="resume-card__meta text-muted">Theme: professional · Updated 2 days ago</p>
+          <div class="cluster resume-card__actions">
+            <a class="btn btn--primary" href="/editor.html">Edit</a>
+            <button class="btn btn--secondary" type="button">Duplicate</button>
+            <button class="btn btn--danger" type="button">Delete</button>
+          </div>
+        </li>
+
+        <li class="resume-card card">
+          <h3 class="resume-card__title">Frontend Developer</h3>
+          <p class="resume-card__meta text-muted">Theme: modern · Updated 1 week ago</p>
+          <div class="cluster resume-card__actions">
+            <a class="btn btn--primary" href="/editor.html">Edit</a>
+            <button class="btn btn--secondary" type="button">Duplicate</button>
+            <button class="btn btn--danger" type="button">Delete</button>
+          </div>
+        </li>
+
+        <li class="resume-card card">
+          <h3 class="resume-card__title">Untitled</h3>
+          <p class="resume-card__meta text-muted">Theme: professional · Created today</p>
+          <div class="cluster resume-card__actions">
+            <a class="btn btn--primary" href="/editor.html">Edit</a>
+            <button class="btn btn--secondary" type="button">Duplicate</button>
+            <button class="btn btn--danger" type="button">Delete</button>
+          </div>
+        </li>
+
+        <li class="resume-card resume-card--new">
+          <a class="resume-card__new-link" href="/editor.html">
+            <span aria-hidden="true">+</span>
+            <span>Start a new resume</span>
+          </a>
+        </li>
+      </ul>
+    </section>
+
+    <!--
+      TODO: populate from GET /api/jobs. Static placeholders for layout only.
+    -->
+    <section class="panel" aria-labelledby="jobs-heading">
+      <div class="panel__head">
+        <h2 id="jobs-heading">Job descriptions</h2>
+        <button class="btn btn--secondary" type="button">+ Add job</button>
+      </div>
+
+      <ul class="job-list" role="list">
+        <li class="job-row">
+          <div>
+            <h3 class="job-row__title">Senior Backend Engineer</h3>
+            <p class="job-row__meta text-muted">Acme Corp · added 2 days ago</p>
+          </div>
+          <div class="cluster">
+            <button class="btn btn--secondary" type="button">Tailor resume</button>
+            <button class="btn btn--danger" type="button">Delete</button>
+          </div>
+        </li>
+
+        <li class="job-row">
+          <div>
+            <h3 class="job-row__title">Platform Engineer</h3>
+            <p class="job-row__meta text-muted">Globex · added 5 days ago</p>
+          </div>
+          <div class="cluster">
+            <button class="btn btn--secondary" type="button">Tailor resume</button>
+            <button class="btn btn--danger" type="button">Delete</button>
+          </div>
+        </li>
+      </ul>
+    </section>
+  </main>
+
+  <site-footer></site-footer>
+
+  <script type="module" src="/js/components.js"></script>
+</body>
+</html>
